@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>🔥 Premium Real-Time Chat</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.1/stomp.min.js"></script>
+
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: linear-gradient(135deg, #020617, #020617);
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* FULL SCREEN WRAPPER */
+        .app {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        .app-header {
+            padding: 15px 25px;
+            background: linear-gradient(90deg, #00f2fe, #4facfe);
+            font-size: 20px;
+            font-weight: 700;
+            color: #000;
+        }
+
+        /* CHAT AREA */
+        .chat-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #020617;
+        }
+
+        /* MESSAGE ROW */
+        .message {
+            display: flex;
+            margin-bottom: 14px;
+        }
+
+        /* ALIGNMENT */
+        .message.left {
+            justify-content: flex-start;
+        }
+        .message.right {
+            justify-content: flex-end;
+        }
+
+        /* BUBBLES */
+        .bubble {
+            max-width: 65%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            position: relative;
+            line-height: 1.5;
+        }
+
+        /* LEFT MESSAGE */
+        .left .bubble {
+            background: rgba(255,255,255,0.06);
+            color: #e5e7eb;
+            border-top-left-radius: 0;
+        }
+
+        /* RIGHT MESSAGE */
+        .right .bubble {
+            background: linear-gradient(135deg, #00f2fe, #4facfe);
+            color: #000;
+            border-top-right-radius: 0;
+            font-weight: 500;
+        }
+
+        /* SENDER NAME */
+        .sender {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-bottom: 4px;
+        }
+
+        /* BLUE TICK */
+        .tick {
+            font-size: 12px;
+            margin-left: 6px;
+            color: #0ea5e9;
+        }
+
+        /* FOOTER */
+        .chat-footer {
+            padding: 15px;
+            background: #020617;
+            border-top: 1px solid #1e293b;
+        }
+
+        /* INPUTS */
+        .chat-footer input {
+            background: #020617;
+            border: 1px solid #334155;
+            color: white;
+        }
+        .chat-footer input::placeholder {
+            color: #94a3b8;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, #00f2fe, #4facfe);
+            border: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="app">
+    <div class="app-header">
+        💬 Real-Time Chat
+    </div>
+
+    <div id="chat" class="chat-container"></div>
+
+    <div class="chat-footer">
+        <input id="senderInput" class="form-control mb-2" placeholder="Your name">
+
+        <div class="input-group">
+            <input id="messageInput" class="form-control" placeholder="Type a message...">
+            <button id="sendMessage" class="btn send-btn">Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    var stompClient = null;
+
+    function connect() {
+        var socket = new SockJS('/chat');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            stompClient.subscribe('/topic/messages', function (msg) {
+                showMessage(JSON.parse(msg.body));
+            });
+        });
+    }
+
+    function showMessage(message) {
+        var chat = document.getElementById("chat");
+        var myName = document.getElementById("senderInput").value;
+
+        var row = document.createElement("div");
+        row.className = "message " + (message.sender === myName ? "right" : "left");
+
+        var bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        bubble.innerHTML = `
+        <div class="sender">${message.sender}</div>
+        <div>${message.content}</div>
+        ${message.sender === myName ? '<span class="tick">✓✓</span>' : ''}
+    `;
+
+        row.appendChild(bubble);
+        chat.appendChild(row);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function sendMessage() {
+        var sender = document.getElementById("senderInput").value;
+        var content = document.getElementById("messageInput").value;
+
+        if(sender === "" || content === "") return;
+
+        stompClient.send("/app/sendMessage", {}, JSON.stringify({
+            sender: sender,
+            content: content
+        }));
+
+        document.getElementById("messageInput").value = "";
+    }
+
+    document.getElementById("sendMessage").onclick = sendMessage;
+    document.getElementById("messageInput").addEventListener("keypress", e => {
+        if (e.key === "Enter") sendMessage();
+    });
+
+    window.onload = connect;
+</script>
+
+</body>
+</html>
